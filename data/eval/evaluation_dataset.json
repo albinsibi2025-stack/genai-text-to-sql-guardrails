@@ -1,0 +1,63 @@
+
+[
+  {
+    "id": "eval_001",
+    "question": "Show all customers from New York.",
+    "expected_sql": "SELECT * FROM customers WHERE city = 'New York'",
+    "category": "filtering"
+  },
+  {
+    "id": "eval_002",
+    "question": "Count all customers.",
+    "expected_sql": "SELECT COUNT(*) AS total_customers FROM customers",
+    "category": "aggregation"
+  },
+  {
+    "id": "eval_003",
+    "question": "Show all products costing more than 200.",
+    "expected_sql": "SELECT * FROM products WHERE price > 200",
+    "category": "filtering"
+  },
+  {
+    "id": "eval_004",
+    "question": "Find the average product price.",
+    "expected_sql": "SELECT AVG(price) AS average_price FROM products",
+    "category": "aggregation"
+  },
+  {
+    "id": "eval_005",
+    "question": "Show all completed orders.",
+    "expected_sql": "SELECT * FROM orders WHERE status = 'completed'",
+    "category": "filtering"
+  },
+  {
+    "id": "eval_006",
+    "question": "Count the number of orders for each customer.",
+    "expected_sql": "SELECT customer_id, COUNT(*) AS order_count FROM orders GROUP BY customer_id ORDER BY customer_id",
+    "category": "grouping"
+  },
+  {
+    "id": "eval_007",
+    "question": "Show customer names and their order IDs.",
+    "expected_sql": "SELECT c.name, o.order_id FROM customers c JOIN orders o ON c.customer_id = o.customer_id ORDER BY o.order_id",
+    "category": "join"
+  },
+  {
+    "id": "eval_008",
+    "question": "Find the total quantity of each product sold.",
+    "expected_sql": "SELECT product_id, SUM(quantity) AS total_quantity FROM order_items GROUP BY product_id ORDER BY product_id",
+    "category": "aggregation"
+  },
+  {
+    "id": "eval_009",
+    "question": "Show products in the Electronics category.",
+    "expected_sql": "SELECT * FROM products WHERE category = 'Electronics'",
+    "category": "filtering"
+  },
+  {
+    "id": "eval_010",
+    "question": "Find the number of pending orders.",
+    "expected_sql": "SELECT COUNT(*) AS pending_orders FROM orders WHERE status = 'pending'",
+    "category": "aggregation"
+  }
+]
