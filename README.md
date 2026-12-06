@@ -1,1232 +1,666 @@
-\# Text-to-SQL with Guardrails and Hallucination Detection
-
-
-
-\*\*A local LLM-powered natural-language interface for querying relational databases, featuring SQL validation, intent verification, read-only execution, and execution-accuracy evaluation.\*\*
-
-
+# 🧠 Text-to-SQL with Guardrails & Hallucination Detection
 
 <p align="center">
-
-
-
-&#x20; !\[Python](https://img.shields.io/badge/Python-3.12-blue?logo=python\&logoColor=white)
-
-&#x20; !\[FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi\&logoColor=white)
-
-&#x20; !\[Streamlit](https://img.shields.io/badge/Streamlit-Frontend-FF4B4B?logo=streamlit\&logoColor=white)
-
-&#x20; !\[DuckDB](https://img.shields.io/badge/DuckDB-Database-yellow?logo=duckdb\&logoColor=black)
-
-&#x20; !\[Docker](https://img.shields.io/badge/Docker-Containerized-2496ED?logo=docker\&logoColor=white)
-
-&#x20; !\[Tests](https://img.shields.io/badge/Tests-69%20Passed-brightgreen)
-
-
-
+  <strong>Turn natural-language questions into validated, safe SQL queries using a locally hosted LLM.</strong>
 </p>
 
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.12-blue?logo=python&logoColor=white" alt="Python 3.12">
+  <img src="https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white" alt="FastAPI">
+  <img src="https://img.shields.io/badge/Streamlit-Frontend-FF4B4B?logo=streamlit&logoColor=white" alt="Streamlit">
+  <img src="https://img.shields.io/badge/DuckDB-Database-yellow?logo=duckdb&logoColor=black" alt="DuckDB">
+  <img src="https://img.shields.io/badge/Ollama-Local%20LLM-black?logo=ollama&logoColor=white" alt="Ollama">
+  <img src="https://img.shields.io/badge/Docker-Containerized-2496ED?logo=docker&logoColor=white" alt="Docker">
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Tests-69%20Passed-success" alt="69 tests passed">
+  <img src="https://img.shields.io/badge/Evaluation-10%2F10%20Passed-success" alt="10 of 10 evaluation cases passed">
+  <img src="https://img.shields.io/badge/License-Not%20Specified-lightgrey" alt="License not specified">
+</p>
+
+---
+
+## 📌 Overview
+
+**Text-to-SQL with Guardrails & Hallucination Detection** is an AI-powered application that converts natural-language questions into SQL queries and executes them against a DuckDB database.
+
+Instead of directly executing LLM-generated SQL, the system applies multiple validation layers to check SQL safety and whether the generated query matches the user's original intent.
+
+The application combines:
+
+- Local LLM-based SQL generation using Ollama.
+- Schema-aware prompt engineering.
+- SQL parsing and validation.
+- SQL-to-natural-language back-translation.
+- LLM-based intent verification and confidence scoring.
+- Read-only database execution.
+- Human-reviewed feedback collection.
+- Execution-accuracy evaluation.
+- FastAPI backend and Streamlit frontend.
+- Docker-based backend deployment.
+
+The goal is to demonstrate how an LLM application can be designed with practical validation, observability, evaluation, and deployment considerations.
+
+## ✨ Key Features
+
+| Feature | Description |
+|---|---|
+| Natural-language SQL generation | Convert user questions into SQL queries using a local LLM. |
+| Schema-aware prompting | Provide database schema and relationships to guide SQL generation. |
+| SQL guardrails | Reject unsupported statements, multiple statements, unauthorized tables, and unsafe functions. |
+| Back-translation | Convert generated SQL into a natural-language explanation. |
+| Intent validation | Compare the explanation with the original question. |
+| Confidence scoring | Calculate an intent-validation confidence score and enforce a minimum threshold. |
+| Read-only execution | Execute validated queries through a read-only DuckDB connection. |
+| Query result handling | Return columns, rows, row counts, and truncation information. |
+| Feedback flywheel | Collect human feedback and export reviewed corrections as evaluation examples. |
+| Evaluation framework | Compare actual query results against expected SQL results. |
+| Structured logging | Record API activity, request IDs, and execution durations. |
+| Interactive frontend | Provide a Streamlit interface for asking questions and viewing results. |
+| Docker deployment | Containerize and run the FastAPI backend. |
+
+## 🏗️ System Architecture
+
+The application uses a validation-first pipeline.
+
+<p align="center">
+  <img src="docs/architecture.png"
+       alt="Text-to-SQL System Architecture"
+       width="100%">
+</p>
+`
+
+### Validation workflow
+
+1. **Question processing:** Receive a natural-language question from the user.
+2. **Schema inspection:** Retrieve relevant database schema information.
+3. **SQL generation:** Build a schema-aware prompt and generate SQL using Ollama.
+4. **SQL validation:** Parse and inspect the generated SQL before execution.
+5. **Back-translation:** Explain the SQL query in plain English.
+6. **Intent verification:** Check whether the explanation accurately represents the original question.
+7. **Confidence threshold:** Reject mismatched queries or confidence scores below 80.
+8. **Safe execution:** Execute accepted SQL using a read-only DuckDB connection.
+9. **Response generation:** Return SQL, validation details, and query results.
+
+**Important:** The validation layers provide defense in depth; they do not constitute a formal guarantee that every possible unsafe query or incorrect interpretation will be detected.
+
+## 🛠️ Technology Stack
+
+| Category | Technologies |
+|---|---|
+| Programming language | Python 3.12 |
+| LLM | Ollama – Llama 3.2 3B |
+| LLM integration | OpenAI-compatible client, Instructor |
+| Database | DuckDB |
+| Database connectivity | SQLAlchemy |
+| SQL parsing | sqlparse, SQLGlot |
+| API framework | FastAPI |
+| Frontend | Streamlit |
+| Data handling | Pandas |
+| Validation | Pydantic |
+| Testing | Pytest |
+| Containerization | Docker, Docker Compose |
+| HTTP communication | Requests, HTTPX |
+
+## 🧩 SQL Guardrails
+
+The SQL validation layer is designed to restrict generated queries to an approved read-only query environment.
 
+### Validation checks
 
-\---
+- Reject empty SQL statements.
+- Reject multiple SQL statements.
+- Reject SQL comments.
+- Allow only SELECT queries and supported set operations.
+- Restrict database access to approved tables.
+- Validate table and schema references.
+- Restrict potentially unsafe SQL functions.
+- Support validated CTEs, joins, nested queries, and unions.
+- Validate queries before execution.
 
+### Read-only execution
 
+The SQL executor adds another protection layer:
 
-\## Overview
+- Opens DuckDB using a read-only connection.
+- Validates SQL before execution.
+- Applies a configurable maximum execution-time setting.
+- Limits returned rows to 100 by default.
+- Detects when results are truncated.
+- Returns structured query results.
 
+## 🗄️ Database Design
 
+The project uses DuckDB with four relational tables.
 
-This project implements a natural-language-to-SQL system that allows users to query a relational database using ordinary English questions.
+| Table | Purpose |
+|---|---|
+| `customers` | Customer information |
+| `products` | Product catalog |
+| `orders` | Customer orders |
+| `order_items` | Products and quantities associated with orders |
 
-
-
-Instead of manually writing SQL, users can enter questions through a Streamlit interface. A locally hosted Large Language Model (LLM) generates the SQL query, which then passes through multiple validation layers before execution.
-
-
-
-The system is designed to reduce common Text-to-SQL risks, including:
-
-
-
-\- Incorrect SQL generation.
-
-\- Queries that do not match the user's original intent.
-
-\- Unsafe or unsupported SQL statements.
-
-\- Unverified LLM-generated explanations.
-
-\- Incorrect query execution results.
-
-
-
-The application uses \*\*Ollama with Llama 3.2 3B\*\*, DuckDB, SQLAlchemy, FastAPI, and Streamlit.
-
-
-
-\## Key Features
-
-
-
-\### 1. Natural Language to SQL
-
-\- Convert natural-language questions into SQL queries.
-
-\- Schema-aware prompt construction.
-
-\- Structured SQL generation using Instructor.
-
-\- Support for filtering, aggregation, grouping, and joins.
-
-
-
-\### 2. SQL Guardrails
-
-\- SQL parsing and validation using `sqlparse` and `sqlglot`.
-
-\- Reject multiple SQL statements.
-
-\- Restrict execution to permitted tables.
-
-\- Reject unsupported statement types and unsafe functions.
-
-\- Restrict access to approved database schemas.
-
-\- Allow only supported read-only SELECT queries and set operations.
-
-
-
-\### 3. SQL Back-Translation
-
-\- Convert generated SQL into a natural-language explanation.
-
-\- Explain selected data, filters, joins, and query operations.
-
-\- Provide an additional interpretation layer before execution.
-
-
-
-\### 4. Intent Validation and Confidence Scoring
-
-\- Compare the original question with the SQL explanation.
-
-\- Check whether the generated query preserves the user's intended meaning.
-
-\- Evaluate filters, grouping, aggregation, sorting, and other requested conditions.
-
-\- Reject queries that fail intent validation.
-
-\- Apply a minimum confidence threshold of 80%.
-
-
-
-\### 5. Read-Only Database Execution
-
-\- Execute validated queries against DuckDB.
-
-\- Use a read-only database connection.
-
-\- Apply a configurable result-row limit.
-
-\- Configure DuckDB query execution time limits.
-
-\- Return structured query results and truncation information.
-
-
-
-\### 6. Feedback Flywheel
-
-\- Store user feedback in JSONL format.
-
-\- Track correct and incorrect SQL generations.
-
-\- Support corrected SQL submissions.
-
-\- Track reviewed and pending feedback.
-
-\- Export reviewed, corrected examples into an evaluation dataset.
-
-
-
-Feedback is human-reviewed before being used as evaluation data. It does not automatically retrain the language model.
-
-
-
-\### 7. Execution-Accuracy Evaluation
-
-\- Evaluate generated SQL against expected SQL results.
-
-\- Compare actual database results rather than relying only on SQL string similarity.
-
-\- Categorize evaluation cases.
-
-\- Generate JSON evaluation reports.
-
-\- Measure execution accuracy.
-
-
-
-\### 8. Streamlit Frontend
-
-\- Natural-language query input.
-
-\- Generated SQL display.
-
-\- SQL explanation.
-
-\- Intent match and confidence score.
-
-\- Query result visualization.
-
-\- Backend health check.
-
-
-
-\### 9. FastAPI Backend
-
-\- REST API for SQL generation and execution.
-
-\- Request validation using Pydantic.
-
-\- Structured JSON logging.
-
-\- Unique request IDs.
-
-\- Request-duration tracking.
-
-\- HTTP error handling.
-
-
-
-\### 10. Docker Deployment
-
-\- Containerized FastAPI application.
-
-\- Docker Compose configuration.
-
-\- Connection to Ollama running on the host machine.
-
-\- Persistent DuckDB and evaluation data through a bind mount.
-
-
-
-\---
-
-
-
-\## Architecture
-
-
+### Entity Relationship Diagram
 
 ```mermaid
+erDiagram
+    CUSTOMERS ||--o{ ORDERS : places
+    ORDERS ||--|{ ORDER_ITEMS : contains
+    PRODUCTS ||--o{ ORDER_ITEMS : included_in
 
-flowchart TD
+    CUSTOMERS {
+        INTEGER customer_id PK
+        VARCHAR name
+        VARCHAR email
+        VARCHAR city
+        DATE signup_date
+    }
 
-&#x20;   A\[User] --> B\[Streamlit Frontend]
+    ORDERS {
+        INTEGER order_id PK
+        INTEGER customer_id FK
+        DATE order_date
+        VARCHAR status
+    }
 
-&#x20;   B --> C\[FastAPI API]
+    PRODUCTS {
+        INTEGER product_id PK
+        VARCHAR product_name
+        VARCHAR category
+        DECIMAL price
+    }
 
-&#x20;   C --> D\[Schema-Aware Prompt Builder]
-
-&#x20;   D --> E\[Ollama - Llama 3.2 3B]
-
-&#x20;   E --> F\[Generated SQL]
-
-&#x20;   F --> G\[SQL Guardrails]
-
-&#x20;   G --> H\[SQL Back-Translation]
-
-&#x20;   H --> I\[Intent Validation]
-
-&#x20;   I --> J{Match and Confidence >= 80?}
-
-&#x20;   J -->|No| K\[Reject Query]
-
-&#x20;   J -->|Yes| L\[Read-Only SQL Executor]
-
-&#x20;   L --> M\[DuckDB Database]
-
-&#x20;   M --> N\[Query Results]
-
-&#x20;   N --> C
-
-&#x20;   C --> B
-
-&#x20;   B --> O\[Display SQL and Results]
-
+    ORDER_ITEMS {
+        INTEGER order_id FK
+        INTEGER product_id FK
+        INTEGER quantity
+    }
 ```
 
+### Database relationships
 
+- One customer can place multiple orders.
+- One order can contain multiple order items.
+- One product can appear in multiple order items.
 
-\### Query Processing Workflow
+The database initialization script creates the sample database and inserts demonstration records.
 
-
-
-1\. The user submits a natural-language question.
-
-2\. FastAPI receives and validates the request.
-
-3\. The prompt builder retrieves the database schema.
-
-4\. Ollama generates a structured SQL query.
-
-5\. SQL guardrails inspect the generated statement.
-
-6\. The back-translation component explains the SQL.
-
-7\. The intent validator compares the explanation with the original question.
-
-8\. Queries failing intent validation or the confidence threshold are rejected.
-
-9\. Approved SQL is executed using the read-only DuckDB connection.
-
-10\. The API returns the SQL, explanation, validation details, and query results.
-
-
-
-\---
-
-
-
-\## Technology Stack
-
-
-
-| Category | Technology |
-
-|---|---|
-
-| Programming Language | Python 3.12 |
-
-| LLM | Ollama |
-
-| Language Model | Llama 3.2 3B |
-
-| Structured Output | Instructor |
-
-| Database | DuckDB |
-
-| Database Integration | SQLAlchemy |
-
-| SQL Parsing | sqlparse |
-
-| SQL Validation | SQLGlot |
-
-| Backend | FastAPI |
-
-| Frontend | Streamlit |
-
-| Data Processing | Pandas |
-
-| HTTP Client | Requests, HTTPX |
-
-| Configuration | Pydantic, python-dotenv |
-
-| Testing | Pytest, pytest-cov |
-
-| Containerization | Docker, Docker Compose |
-
-
-
-\---
-
-
-
-\## Project Structure
-
-
+## 📂 Project Structure
 
 ```text
-
 genai-text-to-sql-guardrails/
-
 │
-
 ├── data/
-
-│   ├── database/
-
-│   │   └── text\_to\_sql.duckdb
-
-│   │
-
 │   └── eval/
-
-│       ├── evaluation\_dataset.json
-
-│       ├── evaluation\_report.json
-
-│       ├── feedback.jsonl
-
-│       └── feedback\_evaluation.jsonl
-
+│       └── evaluation_dataset.json
 │
-
 ├── docs/
-
 │
-
 ├── frontend/
-
 │   └── app.py
-
 │
-
 ├── scripts/
-
-│   └── init\_db.py
-
+│   └── init_db.py
 │
-
 ├── src/
-
 │   ├── api/
-
-│   │   ├── main.py
-
-│   │   └── logging\_config.py
-
+│   │   ├── logging_config.py
+│   │   └── main.py
 │   │
-
 │   ├── database/
-
 │   │   ├── connection.py
-
-│   │   └── sql\_executor.py
-
+│   │   ├── schema_inspector.py
+│   │   └── sql_executor.py
 │   │
-
 │   ├── evaluation/
-
 │   │   └── evaluator.py
-
 │   │
-
 │   ├── feedback/
-
-│   │   └── feedback\_store.py
-
+│   │   └── feedback_store.py
 │   │
-
 │   ├── generation/
-
-│   │   ├── ollama\_client.py
-
-│   │   ├── prompt\_builder.py
-
-│   │   └── text\_to\_sql\_pipeline.py
-
+│   │   ├── ollama_client.py
+│   │   ├── prompt_builder.py
+│   │   ├── sql_generator.py
+│   │   └── text_to_sql_pipeline.py
 │   │
-
 │   ├── guardrails/
-
-│   │   └── sql\_validator.py
-
+│   │   └── sql_validator.py
 │   │
-
 │   ├── models/
-
-│   │   └── sql\_response.py
-
+│   │   └── sql_response.py
 │   │
-
 │   └── validation/
-
-│       ├── back\_translation.py
-
-│       └── intent\_validator.py
-
+│       ├── back_translation.py
+│       └── intent_validator.py
 │
-
 ├── tests/
-
-│   ├── unit/
-
-│   └── integration/
-
+│   ├── integration/
+│   │   ├── test_api.py
+│   │   └── test_text_to_sql_pipeline.py
+│   │
+│   └── unit/
+│       ├── test_ollama_client.py
+│       ├── test_prompt_builder.py
+│       ├── test_sql_executor.py
+│       └── test_sql_validator.py
 │
-
 ├── .dockerignore
-
 ├── .env.example
-
 ├── .gitignore
-
-├── docker-compose.yml
-
 ├── Dockerfile
-
+├── docker-compose.yml
 ├── pytest.ini
-
 ├── requirements.txt
-
 └── README.md
-
 ```
 
+Runtime-generated database files, feedback records, and evaluation reports are excluded from Git using `.gitignore`.
 
+## 🚀 Getting Started
 
-\---
-
-
-
-\## Getting Started
-
-
-
-\### Prerequisites
-
-
+### 1. Prerequisites
 
 Install the following:
 
+- Python 3.12
+- Git
+- Ollama
+- Docker Desktop (optional, for container deployment)
 
+### 2. Clone the repository
 
-\- Python 3.12
-
-\- Ollama
-
-\- Docker Desktop (for containerized deployment)
-
-\- Git
-
-
-
-\### 1. Clone the Repository
-
-
-
-```bash
-
+```powershell
 git clone https://github.com/albinsibi2025-stack/genai-text-to-sql-guardrails.git
 
-
-
 cd genai-text-to-sql-guardrails
-
 ```
 
+### 3. Create a virtual environment
 
-
-\### 2. Create a Virtual Environment
-
-
-
-```bash
-
+```powershell
 python -m venv .venv
-
 ```
 
-
-
-Activate it on Windows PowerShell:
-
-
+Activate it in PowerShell:
 
 ```powershell
-
-.venv\\Scripts\\Activate.ps1
-
+.\.venv\Scripts\Activate.ps1
 ```
 
-
-
-If PowerShell blocks activation, use:
-
-
+If PowerShell blocks activation, run:
 
 ```powershell
-
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
-
 ```
 
+Then activate the environment again.
 
+### 4. Install dependencies
 
-\### 3. Install Dependencies
-
-
-
-```bash
+```powershell
+python -m pip install --upgrade pip
 
 pip install -r requirements.txt
-
 ```
 
-
-
-\### 4. Start Ollama
-
-
+### 5. Start Ollama
 
 Download and install Ollama from:
 
-
-
 https://ollama.com/
-
-
 
 Pull the model:
 
-
-
-```bash
-
+```powershell
 ollama pull llama3.2:3b
-
 ```
 
+Make sure the Ollama service is running.
 
+The default API endpoint is:
 
-Make sure the Ollama service is running locally.
-
-
-
-\### 5. Initialize the Database
-
-
-
-```bash
-
-python scripts/init\_db.py
-
+```text
+http://localhost:11434/v1
 ```
 
+The application supports overriding the endpoint through the `OLLAMA_BASE_URL` environment variable.
 
+For example, in PowerShell:
 
-This initializes the DuckDB database and sample relational tables.
-
-
-
-\### 6. Start the FastAPI Backend
-
-
-
-```bash
-
-uvicorn src.api.main:app --host 127.0.0.1 --port 8000 --reload
-
+```powershell
+$env:OLLAMA_BASE_URL = "http://localhost:11434/v1"
 ```
 
+### 6. Initialize the database
 
+```powershell
+python scripts/init_db.py
+```
 
-API documentation:
+This creates the DuckDB database and its sample tables and records.
 
+### 7. Start the FastAPI backend
 
+```powershell
+uvicorn src.api.main:app --reload
+```
 
+Backend:
+
+```text
+http://localhost:8000
+```
+
+Interactive API documentation:
+
+```text
 http://localhost:8000/docs
+```
 
+### 8. Start the Streamlit frontend
 
+Open another PowerShell terminal, activate the virtual environment, and run:
 
-Health endpoint:
-
-
-
-http://localhost:8000/health
-
-
-
-\### 7. Start the Streamlit Frontend
-
-
-
-Open another terminal, activate the virtual environment, and run:
-
-
-
-```bash
-
+```powershell
 streamlit run frontend/app.py
-
 ```
 
+Frontend:
 
-
-Open:
-
-
-
+```text
 http://localhost:8501
-
-
-
-The frontend communicates with the FastAPI backend at `http://localhost:8000` by default.
-
-
-
-\---
-
-
-
-\## Database Schema
-
-
-
-The project uses a sample DuckDB database containing four related tables.
-
-
-
-| Table | Description |
-
-|---|---|
-
-| customers | Customer details and location |
-
-| products | Product information and pricing |
-
-| orders | Customer orders and status |
-
-| order\_items | Products and quantities associated with orders |
-
-
-
-\### Relationships
-
-
-
-```mermaid
-
-erDiagram
-
-&#x20;   CUSTOMERS ||--o{ ORDERS : places
-
-&#x20;   ORDERS ||--o{ ORDER\_ITEMS : contains
-
-&#x20;   PRODUCTS ||--o{ ORDER\_ITEMS : included\_in
-
 ```
 
+The frontend communicates with the FastAPI backend at `http://localhost:8000` by default. Set `API_URL` if the backend runs at a different address.
 
+## 🖥️ Application Workflow
 
-These relationships support filtering, aggregations, grouping, and multi-table joins.
+The Streamlit frontend provides an interface to:
 
+1. Check backend API health.
+2. Enter a question in natural language.
+3. Generate SQL using the local LLM.
+4. View intent-match status and confidence.
+5. Inspect generated SQL.
+6. Read the SQL explanation.
+7. View query results in a table.
+8. See when returned results have been truncated.
 
+Example questions:
 
-\---
+```text
+Show all customers from New York.
 
+Count all customers.
 
+Show all products costing more than 200.
 
-\## API Reference
+Find the average product price.
 
+Show all completed orders.
 
+Count orders for each customer.
+
+Show customer names and their order IDs.
+
+Find the total quantity of each product sold.
+```
+
+## 🔌 API Reference
 
 Base URL:
 
-
-
 ```text
-
 http://localhost:8000
-
 ```
 
-
+### Available endpoints
 
 | Method | Endpoint | Description |
-
 |---|---|---|
-
 | GET | `/` | API information |
-
 | GET | `/health` | Health check |
-
 | POST | `/query` | Generate, validate, and execute SQL |
 
-| GET | `/docs` | Interactive API documentation |
+### Example request
 
-
-
-\### Example API Request
-
-
-
-\*\*POST `/query`\*\*
-
-
-
-Request:
-
-
+`POST /query`
 
 ```json
-
 {
-
-&#x20; "question": "Count all customers."
-
+  "question": "Count all customers."
 }
-
 ```
 
-
-
-Example response:
-
-
+### Example response
 
 ```json
-
 {
-
-&#x20; "question": "Count all customers.",
-
-&#x20; "generated\_sql": "SELECT COUNT(\*) AS total\_customers FROM customers",
-
-&#x20; "sql\_explanation": "This SQL query counts the total number of customers.",
-
-&#x20; "intent\_validation": {
-
-&#x20;   "match": true,
-
-&#x20;   "confidence": 100,
-
-&#x20;   "reason": "The explanation accurately conveys the requested operation."
-
-&#x20; },
-
-&#x20; "result": {
-
-&#x20;   "columns": \[
-
-&#x20;     "total\_customers"
-
-&#x20;   ],
-
-&#x20;   "rows": \[
-
-&#x20;     \[8]
-
-&#x20;   ],
-
-&#x20;   "row\_count": 1,
-
-&#x20;   "truncated": false,
-
-&#x20;   "max\_rows": 100,
-
-&#x20;   "success": true
-
-&#x20; },
-
-&#x20; "success": true,
-
-&#x20; "message": "Query executed successfully."
-
+  "question": "Count all customers.",
+  "generated_sql": "SELECT COUNT(*) AS total_customers FROM customers",
+  "sql_explanation": "Counts the total number of customers.",
+  "intent_validation": {
+    "match": true,
+    "confidence": 100,
+    "reason": "The explanation matches the requested count."
+  },
+  "result": {
+    "columns": ["total_customers"],
+    "rows": [[8]],
+    "row_count": 1,
+    "truncated": false,
+    "max_rows": 100,
+    "success": true
+  },
+  "success": true,
+  "message": "Query executed successfully."
 }
-
 ```
 
+The example illustrates the response structure; actual explanations and confidence scores are generated dynamically.
 
+## 📊 Evaluation Results
 
-\*The response is an illustrative example of a successful query.\*
+The project includes an execution-accuracy evaluation framework with a 10-question dataset.
 
+It evaluates generated query results against the results of expected SQL queries.
 
+### Latest recorded evaluation
 
-\---
+<p align="center">
+  <strong>10 / 10 evaluation cases passed</strong><br>
+  <strong>100% execution accuracy on the current evaluation dataset</strong>
+</p>
 
+| Category | Passed | Total | Accuracy |
+|---|---:|---:|---:|
+| Filtering | 4 | 4 | 100% |
+| Aggregation | 4 | 4 | 100% |
+| Grouping | 1 | 1 | 100% |
+| Joins | 1 | 1 | 100% |
+| **Overall** | **10** | **10** | **100%** |
 
+### Run evaluation
 
-\## Example Natural-Language Queries
+```powershell
+python -m src.evaluation.evaluator
+```
 
-
-
-The application supports different SQL query patterns.
-
-
-
-| Category | Example |
-
-|---|---|
-
-| Filtering | Show all customers from New York. |
-
-| Aggregation | Count all customers. |
-
-| Aggregation | Calculate the average product price. |
-
-| Filtering | Show products costing more than 200. |
-
-| Grouping | Count orders for each customer. |
-
-| Joins | Show customer names and order IDs. |
-
-| Aggregation | Calculate the total quantity sold for each product. |
-
-| Filtering | Show all completed orders. |
-
-
-
-\---
-
-
-
-\## Evaluation Results
-
-
-
-The project includes a 10-case execution-accuracy evaluation dataset.
-
-
-
-\### Latest Evaluation
-
-
-
-| Metric | Result |
-
-|---|---:|
-
-| Total Evaluation Cases | 10 |
-
-| Passed | 10 |
-
-| Failed | 0 |
-
-| Execution Accuracy | 100% |
-
-
-
-\### Category-Wise Results
-
-
-
-| Category | Passed | Accuracy |
-
-|---|---:|---:|
-
-| Filtering | 4/4 | 100% |
-
-| Aggregation | 4/4 | 100% |
-
-| Grouping | 1/1 | 100% |
-
-| Joins | 1/1 | 100% |
-
-
-
-Evaluation reports are generated at:
-
-
+The evaluation report is generated at:
 
 ```text
-
-data/eval/evaluation\_report.json
-
+data/eval/evaluation_report.json
 ```
 
+**Evaluation note:** The reported 100% result applies only to the current 10-case dataset. It should not be interpreted as guaranteed accuracy on unseen questions or databases.
 
+## 🧪 Testing
 
-Run the evaluation:
+The project includes unit and integration tests for the main components.
 
+Run the full test suite:
 
-
-```bash
-
-python -m src.evaluation.evaluator
-
-```
-
-
-
-\*\*Note:\*\* The 100% result applies to the current 10-case evaluation dataset. It does not guarantee the same accuracy for unseen questions or databases.
-
-
-
-\---
-
-
-
-\## Automated Testing
-
-
-
-The project uses Pytest for unit and integration testing.
-
-
-
-Run the complete test suite:
-
-
-
-```bash
-
+```powershell
 pytest -v
-
 ```
 
+### Latest recorded test result
 
+<p align="center">
+  <strong>69 tests passed</strong>
+</p>
 
-\### Latest Test Results
+Test coverage includes:
 
+- SQL generation client.
+- Prompt construction.
+- SQL validation.
+- SQL execution.
+- End-to-end pipeline.
+- FastAPI endpoints.
+- Request tracking and response behavior.
 
+The recorded result is from the completed test run; rerun the suite after making code changes.
 
-!\[Tests](https://img.shields.io/badge/Pytest-69%20Passed-brightgreen)
-
-
-
-| Metric | Result |
-
-|---|---:|
-
-| Total Tests | 69 |
-
-| Passed | 69 |
-
-| Failed | 0 |
-
-
-
-The tests cover SQL validation, database execution, generation components, feedback management, evaluation, and API behavior.
-
-
-
-\---
-
-
-
-\## Docker Deployment
-
-
+## 🐳 Docker Deployment
 
 The FastAPI backend can be deployed using Docker Compose.
 
+### Build the image
 
-
-\### 1. Ensure Ollama Is Running
-
-
-
-Make sure the Ollama service is running on the host and that the `llama3.2:3b` model is available.
-
-
-
-\### 2. Build the Docker Image
-
-
-
-```bash
-
+```powershell
 docker compose build
-
 ```
 
+### Start the backend
 
-
-\### 3. Start the API Container
-
-
-
-```bash
-
+```powershell
 docker compose up -d
-
 ```
 
+### Check container status
 
-
-\### 4. Check Container Status
-
-
-
-```bash
-
+```powershell
 docker compose ps
-
 ```
 
+### View logs
 
-
-\### 5. View Container Logs
-
-
-
-```bash
-
-docker compose logs -f text-to-sql-api
-
+```powershell
+docker compose logs -f
 ```
 
+### Stop the container
 
+```powershell
+docker compose down
+```
 
-\### 6. Test the API
+### Docker architecture
 
+```mermaid
+flowchart TD
+    A["Client / Streamlit Frontend"] --> B["Dockerized FastAPI"]
+    B --> C["Ollama on Host"]
+    B --> D["DuckDB Data Volume"]
+    B --> E["SQL Guardrails and Validation"]
+```
 
+The Docker Compose configuration runs the backend API. The Streamlit frontend is started separately using the local Python environment.
+
+The container connects to Ollama on the host through:
 
 ```text
-
-http://localhost:8000/health
-
+http://host.docker.internal:11434/v1
 ```
 
-
-
-\### Docker Configuration
-
-
-
-The Docker Compose configuration:
-
-
-
-\- Exposes the API on port `8000`.
-
-\- Connects the container to host Ollama through `host.docker.internal`.
-
-\- Mounts the local `data` directory for persistent database and evaluation storage.
-
-\- Configures automatic container restart unless manually stopped.
-
-
-
-The current Docker Compose configuration runs the FastAPI backend. The Streamlit frontend is launched separately using the local Python environment.
-
-
-
-To stop the API container:
-
-
-
-```bash
-
-docker compose down
-
-```
-
-
-
-\---
-
-
-
-\## Security and Reliability Considerations
-
-
-
-This project implements multiple defensive layers:
-
-
-
-\- \*\*Statement restrictions:\*\* Only permitted read-only SQL statement types are accepted.
-
-\- \*\*Table restrictions:\*\* Database access is limited to approved tables.
-
-\- \*\*Read-only execution:\*\* SQLAlchemy connects to DuckDB in read-only mode.
-
-\- \*\*Query limits:\*\* Results are capped to avoid excessively large responses.
-
-\- \*\*Execution timeout:\*\* DuckDB query execution time is configured.
-
-\- \*\*Intent verification:\*\* Generated SQL is checked against the original question.
-
-\- \*\*Confidence threshold:\*\* Low-confidence or mismatched queries are rejected.
-
-\- \*\*Request tracking:\*\* Unique request IDs support request-level log correlation.
-
-\- \*\*Error handling:\*\* API responses avoid exposing internal exception details.
-
-
-
-These layers provide defense in depth. They should not be considered a substitute for comprehensive security testing before production deployment.
-
-
-
-\---
-
-
-
-\## Limitations and Future Improvements
-
-
-
-Potential future enhancements include:
-
-
-
-\- Expand the evaluation dataset with more complex and diverse queries.
-
-\- Improve intent-validation consistency across different LLM responses.
-
-\- Add support for PostgreSQL.
-
-\- Introduce database-specific schema discovery.
-
-\- Add authentication and role-based access control.
-
-\- Add more comprehensive SQL security testing.
-
-\- Improve monitoring and observability.
-
-\- Add automated deployment and CI/CD workflows.
-
-
-
-\---
-
-
-
-\## Skills Demonstrated
-
-
-
-\- Generative AI and Large Language Models
-
-\- Retrieval of database schema context for prompt construction
-
-\- Natural Language to SQL generation
-
-\- Structured LLM output with Instructor
-
-\- SQL parsing and validation
-
-\- SQL guardrails and read-only database execution
-
-\- SQL back-translation
-
-\- Intent verification and confidence scoring
-
-\- Hallucination and incorrect-query detection
-
-\- Human-reviewed feedback workflows
-
-\- Execution-accuracy evaluation
-
-\- FastAPI backend development
-
-\- Streamlit frontend development
-
-\- Docker containerization
-
-\- Automated testing with Pytest
-
-\- Structured logging and request tracking
-
-
-
-\---
-
-
-
-\## Author
-
-
-
-\*\*Albin Sibi\*\*
-
-
-
-GitHub: \[@albinsibi2025-stack](https://github.com/albinsibi2025-stack)
-
-
-
-\---
-
-
-
-\## License
-
-
-
-A license has not yet been specified for this repository.
-
+## 🔄 Feedback Flywheel
+
+The feedback component supports human-reviewed improvements to the evaluation dataset.
+
+Its workflow is:
+
+1. Collect feedback on generated SQL.
+2. Store feedback records in JSONL format.
+3. Review incorrect results.
+4. Add a corrected SQL query.
+5. Mark the feedback as reviewed.
+6. Export eligible reviewed corrections as evaluation examples.
+
+This creates a feedback-to-evaluation workflow that helps identify weaknesses and improve testing.
+
+**Note:** The current implementation does not automatically retrain or fine-tune the LLM.
+
+## 🔐 Security and Reliability Considerations
+
+The project includes several defensive measures:
+
+- SQL validation before execution.
+- Read-only DuckDB connections.
+- Approved table restrictions.
+- Restricted SQL function allowlist.
+- Multiple-statement rejection.
+- Intent verification before execution.
+- Confidence threshold enforcement.
+- Query result limits.
+- Execution-time configuration.
+- Structured API logging.
+- Request ID tracking.
+- Generic API error responses.
+
+These measures reduce common risks associated with executing LLM-generated SQL. They should be treated as defense in depth rather than a substitute for a security review before production use.
+
+## ⚠️ Current Limitations
+
+- The application uses a local DuckDB database rather than a production PostgreSQL deployment.
+- Intent verification relies on an LLM and can vary between runs.
+- Evaluation currently covers a small sample dataset.
+- The feedback workflow requires human review.
+- The SQL validator supports a defined subset of SQL rather than every possible SQL construct.
+- The Docker setup containerizes the backend, not the Streamlit frontend.
+
+## 🛣️ Future Improvements
+
+- PostgreSQL support.
+- Larger and more diverse evaluation datasets.
+- Automated regression testing from reviewed feedback.
+- More comprehensive schema-aware retrieval.
+- Improved intent-validation reliability.
+- Authentication and role-based access control.
+- Frontend containerization.
+- Production monitoring and deployment automation.
+
+## 🎯 Skills Demonstrated
+
+- Natural-language-to-SQL generation.
+- Schema-aware prompt engineering.
+- Local LLM integration.
+- Structured LLM outputs.
+- SQL parsing and validation.
+- Read-only database execution.
+- SQL back-translation.
+- Hallucination and intent-mismatch detection.
+- Confidence scoring.
+- Multi-layer guardrails.
+- Feedback collection and evaluation.
+- Execution-accuracy testing.
+- FastAPI development.
+- Streamlit application development.
+- Structured logging and request tracking.
+- Docker and Docker Compose.
+
+## 👨‍💻 Author
+
+**Albin Sibi**
+
+GitHub: [@albinsibi2025-stack](https://github.com/albinsibi2025-stack)
+
+Project repository: [genai-text-to-sql-guardrails](https://github.com/albinsibi2025-stack/genai-text-to-sql-guardrails)
+
+---
+
+<p align="center">
+  <strong>Built to explore safer, more reliable LLM-powered database applications.</strong>
+</p>
